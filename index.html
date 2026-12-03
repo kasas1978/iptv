@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IPTV</title>
+<meta name="theme-color" content="#7e22ce">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IPTV">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  :root{--bg:#111827;--card:#1f2937;--input:#2d3748;--orange:#f97316;--purple:#a78bfa;
+    --text:#f9fafb;--muted:#9ca3af;--red:#ef4444;--green:#22c55e}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{background:linear-gradient(90deg,#7e22ce,#f97316);text-align:center;
+    padding:calc(env(safe-area-inset-top) + 22px) 16px 18px}
+  header h1{margin:0;font-size:2rem;font-weight:900;letter-spacing:.08em}
+  header p{margin:6px 0 0;font-weight:700;letter-spacing:.06em;opacity:.9;font-size:.85rem}
+  main{max-width:520px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
+  .card{background:var(--card);border-left:5px solid var(--orange);border-radius:14px;padding:16px 16px 18px;margin-bottom:16px}
+  label,.title{display:block;color:var(--purple);font-weight:800;text-transform:uppercase;letter-spacing:.04em;font-size:.9rem;margin:0 0 8px}
+  select,input[type=text],input[type=search],textarea{width:100%;background:var(--input);color:var(--text);border:0;border-radius:10px;
+    font-size:1rem;padding:13px 14px;font-family:inherit;outline:none;min-height:48px}
+  textarea{min-height:90px;resize:vertical}
+  input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible,.ch:focus-visible{box-shadow:0 0 0 2px var(--orange)}
+  ::placeholder{color:var(--muted)}
+  .btns{display:flex;gap:10px;margin-top:12px}
+  .btns button,.tab{flex:1;min-height:48px;border-radius:10px;padding:10px 6px;font-size:1rem;font-weight:800;
+    font-family:inherit;cursor:pointer;background:var(--input);color:var(--text);border:1px solid #4b5563}
+  .btns button:active,.tab.on{background:var(--orange);border-color:var(--orange)}
+  .tabs{display:flex;gap:10px;margin-top:12px}
+  .note{font-size:.85rem;color:var(--muted);margin-top:10px}
+  #msg{font-size:.9rem;margin-top:10px;color:var(--muted)}
+  #msg.err{color:var(--red)}
+  #player{position:sticky;top:0;z-index:4;padding:0;overflow:hidden;background:#000}
+  #player[hidden]{display:none}
+  #player video{width:100%;max-height:42vh;display:block;background:#000}
+  .pbar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card)}
+  .pbar b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pbar button{min-width:48px;min-height:44px;border-radius:10px;border:1px solid #4b5563;background:var(--input);color:var(--text);font-size:1.1rem;font-weight:800;cursor:pointer}
+  #perr{padding:0 12px 10px;background:var(--card);color:var(--red);font-size:.9rem}
+  #perr:empty{display:none}
+  .ch{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:12px;padding:8px 8px 8px 10px;margin-bottom:8px;min-height:60px;cursor:pointer}
+  .ch.act{outline:2px solid var(--orange)}
+  .ch img,.ch .ph{width:44px;height:44px;border-radius:8px;object-fit:contain;background:var(--input);flex:none}
+  .ch .ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:900}
+  .ch .tx{flex:1;min-width:0}
+  .ch .tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ch .tx small{color:var(--muted)}
+  .fav{min-width:48px;min-height:48px;border:0;background:none;color:var(--muted);font-size:1.5rem;cursor:pointer}
+  .fav.on{color:var(--orange)}
+  #more{width:100%;margin-bottom:8px}
+  #upd{position:fixed;top:0;left:0;right:0;z-index:9;background:var(--orange);color:#fff;font-weight:800;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #upd[hidden]{display:none}
+  #upd button{background:#fff;color:#7e22ce;border:0;border-radius:8px;padding:8px 14px;min-height:40px;font-weight:900;font-family:inherit}
+  [hidden]{display:none!important}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="upd" hidden role="status"><span id="updt">Hay una versión nueva</span><button id="updb" type="button">Actualizar</button></div>
+<header><h1>IPTV</h1><p>LISTAS GRATUITAS · v<span id="ver"></span></p></header>
+<main>
+  <section class="card" id="player" hidden>
+    <video id="vid" controls playsinline autoplay></video>
+    <div class="pbar"><b id="pname"></b><button id="pfav" type="button" aria-label="Favorito">☆</button><button id="pclose" type="button" aria-label="Cerrar">✕</button></div>
+    <div id="perr" role="alert"></div>
+  </section>
+
+  <section class="card">
+    <label for="src">Lista</label>
+    <select id="src">
+      <option value="tdt">España · TDTChannels</option>
+      <option value="iptvorg">España · iptv-org</option>
+      <option value="mi">Mi lista (M3U)</option>
+    </select>
+    <div id="mi" hidden>
+      <label for="url" style="margin-top:12px">Dirección de la lista</label>
+      <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" placeholder="https://…/lista.m3u">
+      <div class="btns"><button type="button" id="goUrl">CARGAR</button><button type="button" id="goFile">ARCHIVO</button></div>
+      <input id="file" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl" hidden>
+      <label for="txt" style="margin-top:12px">…o pega el contenido</label>
+      <textarea id="txt" placeholder="#EXTM3U&#10;#EXTINF:-1,Canal&#10;https://…"></textarea>
+      <div class="btns"><button type="button" id="goTxt">CARGAR TEXTO</button></div>
+    </div>
+    <div id="msg" role="status"></div>
+  </section>
+
+  <section class="card">
+    <label for="q">Buscar canal</label>
+    <input id="q" type="search" autocomplete="off" placeholder="La 1, Antena 3, noticias…">
+    <div class="tabs"><button type="button" class="tab on" id="tAll">TODOS</button><button type="button" class="tab" id="tFav">★ FAVORITOS</button></div>
+    <label for="grp" style="margin-top:12px">Categoría</label>
+    <select id="grp"><option value="">Todas</option></select>
+  </section>
+
+  <div id="list"></div>
+  <button type="button" id="more" hidden style="min-height:48px;border-radius:10px;font-weight:800;background:var(--input);color:var(--text);border:1px solid #4b5563;font-family:inherit;font-size:1rem">VER MÁS</button>
+  <p class="note">Solo se reproducen canales que el emisor deja ver desde el navegador. Si uno no carga, prueba otro.</p>
+</main>
+<script src="hls.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const VERSION='1.0';$('#ver').textContent=VERSION;
+
+/* ---------- datos ---------- */
+const SRC={
+  tdt:['https://www.tdtchannels.com/lists/tv.m3u8','https://raw.githubusercontent.com/LaQuay/TDTChannels/master/lists/tv.m3u8'],
+  iptvorg:['https://iptv-org.github.io/iptv/countries/es.m3u']
+};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+          set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let wd,chans=[],favs=new Set(LS.get('iptv_favs',[])),showFav=false,limit=60,cur=null,hls=null;
+
+function parseM3U(t){
+  const out=[];let inf=null;
+  for(let l of t.replace(/\r/g,'').split('\n')){
+    l=l.trim();if(!l)continue;
+    if(l.startsWith('#EXTINF')){
+      const i=l.lastIndexOf(',');const at=l.slice(0,i<0?l.length:i);
+      const g=k=>{const m=at.match(new RegExp(k+'="([^"]*)"','i'));return m?m[1]:''};
+      inf={name:(i<0?'':l.slice(i+1)).trim()||g('tvg-name')||'Sin nombre',logo:g('tvg-logo'),group:g('group-title')||'Sin categoría'};
+    }else if(l[0]!=='#'&&/^(https?:)?\/\//i.test(l)){
+      out.push(inf?{...inf,url:l}:{name:l.split('/').pop()||l,logo:'',group:'Sin categoría',url:l});inf=null;
+    }
+  }
+  return out;
+}
+async function fetchText(urls){
+  let err;
+  for(const u of urls){
+    try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);
+      const t=await r.text();if(!/#EXTM3U|#EXTINF/i.test(t))throw new Error('no es una lista M3U');return t}
+    catch(e){err=e}
+  }
+  throw err||new Error('sin respuesta');
+}
+function setMsg(t,e){const m=$('#msg');m.textContent=t;m.className=e?'err':''}
+function setChans(a){
+  chans=a;limit=60;
+  const gs=[...new Set(a.map(c=>c.group))].sort((x,y)=>x.localeCompare(y,'es'));
+  $('#grp').innerHTML='<option value="">Todas ('+gs.length+')</option>'+gs.map(g=>'<option>'+esc(g)+'</option>').join('');
+  render();
+}
+async function load(key,urls,raw){
+  setMsg('Cargando…');
+  try{
+    const t=raw!=null?raw:await fetchText(urls);
+    const a=parseM3U(t);if(!a.length)throw new Error('lista vacía');
+    if(raw==null)LS.set('iptv_cache_'+key,t);
+    setChans(a);setMsg(a.length+' canales');
+  }catch(e){
+    const c=LS.get('iptv_cache_'+key,null);
+    if(c&&raw==null){setChans(parseM3U(c));setMsg('Sin conexión con la lista: se muestra la última copia guardada ('+chans.length+' canales).',1)}
+    else{setChans([]);setMsg('No se pudo cargar: '+e.message,1)}
+  }
+}
+
+/* ---------- lista en pantalla ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function filtered(){
+  const q=norm($('#q').value.trim()),g=$('#grp').value;
+  return chans.filter(c=>(!showFav||favs.has(c.url))&&(!g||c.group===g)&&(!q||norm(c.name).includes(q)));
+}
+function render(){
+  const f=filtered(),L=$('#list');
+  L.innerHTML=f.slice(0,limit).map(c=>{
+    const i=chans.indexOf(c);
+    return '<div class="ch'+(cur&&cur.url===c.url?' act':'')+'" role="button" tabindex="0" data-i="'+i+'">'+
+      (c.logo?'<img src="'+esc(c.logo)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=\'<span class=ph>TV</span>\'">':'<span class="ph">TV</span>')+
+      '<span class="tx"><b>'+esc(c.name)+'</b><small>'+esc(c.group)+'</small></span>'+
+      '<button type="button" class="fav'+(favs.has(c.url)?' on':'')+'" data-f="'+i+'" aria-label="Favorito">'+(favs.has(c.url)?'★':'☆')+'</button></div>';
+  }).join('')||'<p class="note">'+(showFav?'Aún no tienes favoritos.':'No hay canales que coincidan.')+'</p>';
+  $('#more').hidden=f.length<=limit;
+  $('#more').textContent='VER MÁS ('+(f.length-limit)+')';
+}
+function toggleFav(u){favs.has(u)?favs.delete(u):favs.add(u);LS.set('iptv_favs',[...favs]);render();pfavUpd()}
+function pfavUpd(){$('#pfav').textContent=cur&&favs.has(cur.url)?'★':'☆'}
+
+/* ---------- reproductor ---------- */
+function stop(){
+  clearTimeout(wd);
+  if(hls){hls.destroy();hls=null}
+  const v=$('#vid');v.pause();v.removeAttribute('src');v.load();
+}
+function play(c){
+  cur=c;stop();
+  $('#player').hidden=false;$('#pname').textContent=c.name;$('#perr').textContent='';pfavUpd();render();
+  scrollTo({top:0,behavior:'smooth'});
+  const v=$('#vid'),fail=m=>{$('#perr').textContent=m};
+  if(location.protocol==='https:'&&/^http:/i.test(c.url)){fail('Este canal usa http y el navegador lo bloquea en una app https. Prueba otro.');return}
+  const hlsUrl=/\.m3u8?(\?|$)/i.test(c.url)||!/\.(mp4|webm|ogg|mp3|aac)(\?|$)/i.test(c.url);
+  const go=()=>v.play().catch(()=>{});
+  clearTimeout(wd);wd=setTimeout(()=>{if(cur===c&&v.readyState<2)fail('Este canal tarda demasiado en responder. Prueba otro.')},15000);
+  if(hlsUrl&&window.Hls&&Hls.isSupported()){
+    let retried=0;
+    hls=new Hls({lowLatencyMode:false,maxBufferLength:20});
+    hls.loadSource(c.url);hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED,go);
+    hls.on(Hls.Events.ERROR,(_,d)=>{
+      if(!d.fatal)return;
+      if(d.type===Hls.ErrorTypes.NETWORK_ERROR&&!/manifest|level/i.test(d.details)&&retried++<2){hls.startLoad();return}
+      if(d.type===Hls.ErrorTypes.MEDIA_ERROR&&retried++<2){hls.recoverMediaError();return}
+      fail('Este canal no responde o no permite verse desde el navegador. Prueba otro.');
+    });
+  }else{
+    v.src=c.url;v.onerror=()=>fail('Este canal no responde o no permite verse desde el navegador. Prueba otro.');go();
+  }
+}
+$('#pclose').onclick=()=>{stop();cur=null;$('#player').hidden=true;render()};
+$('#pfav').onclick=()=>cur&&toggleFav(cur.url);
+
+/* ---------- eventos ---------- */
+$('#list').addEventListener('click',e=>{
+  const f=e.target.closest('[data-f]');if(f){e.stopPropagation();toggleFav(chans[+f.dataset.f].url);return}
+  const r=e.target.closest('.ch');if(r)play(chans[+r.dataset.i]);
+});
+$('#list').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('ch')){e.preventDefault();play(chans[+e.target.dataset.i])}});
+let tm;$('#q').addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{limit=60;render()},150)});
+$('#grp').onchange=()=>{limit=60;render()};
+$('#more').onclick=()=>{limit+=60;render()};
+$('#tAll').onclick=()=>{showFav=false;$('#tAll').classList.add('on');$('#tFav').classList.remove('on');limit=60;render()};
+$('#tFav').onclick=()=>{showFav=true;$('#tFav').classList.add('on');$('#tAll').classList.remove('on');limit=60;render()};
+
+function chooseSrc(){
+  const k=$('#src').value;LS.set('iptv_src',k);$('#mi').hidden=k!=='mi';
+  if(k==='mi'){
+    $('#url').value=LS.get('iptv_url','');
+    const t=LS.get('iptv_cache_mi',null);
+    if(t){setChans(parseM3U(t));setMsg(chans.length+' canales (última lista guardada)')}else{setChans([]);setMsg('Pega una dirección, abre un archivo o pega el texto.')}
+  }else load(k,SRC[k]);
+}
+$('#src').onchange=chooseSrc;
+$('#goUrl').onclick=async()=>{
+  const u=$('#url').value.trim();if(!/^https?:\/\//i.test(u)){setMsg('La dirección debe empezar por http:// o https://',1);return}
+  LS.set('iptv_url',u);await load('mi',[u]);
+};
+$('#goFile').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();LS.set('iptv_cache_mi',t);await load('mi',null,t);e.target.value=''};
+$('#goTxt').onclick=async()=>{const t=$('#txt').value;LS.set('iptv_cache_mi',t);await load('mi',null,t)};
+
+/* ---------- actualización + SW ---------- */
+async function chk(){try{const m=(await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text()).match(/const VERSION='([^']+)'/);
+  if(m&&m[1]!==VERSION){$('#updt').textContent='Versión '+m[1]+' disponible';$('#upd').hidden=false}}catch(e){}}
+$('#updb').onclick=async()=>{try{(await navigator.serviceWorker.getRegistrations()).forEach(r=>r.unregister());
+  await Promise.all((await caches.keys()).map(k=>caches.delete(k)))}catch(e){}location.reload()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
+['focus','pageshow'].forEach(e=>addEventListener(e,chk));setInterval(chk,300000);chk();
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
+
+$('#src').value=LS.get('iptv_src','tdt');chooseSrc();
+</script>
+</body>
+</html>
